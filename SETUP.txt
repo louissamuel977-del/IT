@@ -1,0 +1,6 @@
+IT DEPARTMENT (alag standalone system) - SETUP
+1. Supabase > SQL Editor > New query > it_standalone.sql paste karen. Sab se neeche louis@dus.com apna admin email likhen, phir Run.
+   (Admin user pehle Authentication > Users mein bana hona chahiye, Auto Confirm ON.)
+2. config.js mein apne Supabase project ka URL aur key rakhen (abhi darulsukun project ki hain). Alag project chahiye to naye project ki likhen.
+3. Is poore folder ko alag GitHub repo (jaise darulsukun-it) mein upload karen, Settings > Pages.
+4. Login: username (jaise louis) + password. Naye staff: Supabase mein user banayen, phir app ke Members tab se member/admin dein.

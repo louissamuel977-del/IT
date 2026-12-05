@@ -1,0 +1,75 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IT Department – Dar-ul-Sukun</title><link rel="icon" href="logo.jpg">
+<style>:root{--g:#0f6b4f;--bg:#f3f6f5;--t:#1c2b26;--c:#fff;--b:#dde5e2;--m:#6b7c76;--r:#c0392b;--y:#b7791f}@media(prefers-color-scheme:dark){:root{--bg:#121a17;--t:#e6efeb;--c:#1b2622;--b:#2c3a35;--m:#93a39d}}
+body{margin:0;padding:14px;font:14px system-ui,Arial;background:var(--bg);color:var(--t)}[hidden]{display:none!important}.card{background:var(--c);border:1px solid var(--b);border-radius:10px;padding:14px;margin-bottom:12px;overflow:auto}
+.tabs button{padding:8px 14px;border:1px solid var(--b);background:var(--c);color:var(--t);border-radius:8px;cursor:pointer;margin:0 6px 6px 0}.tabs .on{background:var(--g);color:#fff}
+table{border-collapse:collapse;width:100%}td,th{padding:6px 8px;border-bottom:1px solid var(--b);text-align:left;white-space:nowrap}tr.r{cursor:pointer}tr.r:hover{background:var(--bg)}
+input,select,textarea{padding:7px;border:1px solid var(--b);border-radius:6px;background:var(--bg);color:var(--t);font:inherit;width:100%;box-sizing:border-box}label{font-size:12px;color:var(--m)}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}.pb{background:var(--g);color:#fff;border:0;padding:8px 14px;border-radius:6px;cursor:pointer;width:auto}.sm{padding:4px 9px;font-size:12px}
+.k{display:inline-block;margin:0 10px 10px 0;padding:12px 18px;border-radius:10px;background:var(--bg);border:1px solid var(--b)}.k b{font-size:22px;display:block}.bad{color:var(--r);font-weight:600}.warn{color:var(--y);font-weight:600}.m{color:var(--m);font-size:12px}</style></head><body>
+<div id="msg" class="card" hidden></div>
+<div id="lgn" style="max-width:340px;margin:60px auto;text-align:center" hidden><div class="card"><img src="logo.jpg" width="80" alt=""><h3>IT Department</h3><form id="lf"><input id="u" placeholder="Username" autocomplete="username" required><br><br><input id="p" type="password" placeholder="Password" autocomplete="current-password" required><div id="le" class="bad"></div><br><button class="pb">Sign in</button></form></div></div>
+<div id="app" hidden><div style="float:right"><span class="m" id="who"></span> <button class="pb sm" id="out">Sign out</button></div><div class="tabs" id="tabs"></div><div id="v"></div></div>
+<script src="config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.min.js"></script>
+<script>
+const C=DIK_CONFIG,$=s=>document.querySelector(s),sb=supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const iso=d=>d.toISOString().slice(0,10),today=()=>iso(new Date()),days=d=>d?Math.round((new Date(d)-new Date(today()))/864e5):null;
+const SLA={Critical:4,High:8,Medium:24,Low:72},OPEN=r=>!['Resolved','Closed'].includes(r.status);
+const over=r=>OPEN(r)&&(Date.now()-new Date(r.created_at))/36e5>SLA[r.priority];
+const age=r=>{const h=((r.resolved_at?new Date(r.resolved_at):Date.now())-new Date(r.created_at))/36e5;return h<48?Math.round(h)+'h':Math.round(h/24)+'d'};
+const TY=['PC','Laptop','Printer','Router/Switch','Server','CCTV','Biometric','UPS','Phone','Other'];
+const E={
+ tickets:{t:'it_tickets',n:'Tickets',f:[['title','Masla','text'],['requester','Kis ne report kiya','text'],['department','Department','text'],['category','Category','sel',['Hardware','Software','Network','Printer','Biometric/Attendance','CCTV','Email/Accounts','Server/Backup','Other']],['priority','Priority','sel',['Low','Medium','High','Critical']],['status','Status','sel',['Open','In progress','Waiting','Resolved','Closed']],['assigned_to','Assign to','text'],['asset_tag','Asset tag','text'],['description','Tafseel','area'],['note','Naya note / hal','area']],
+  l:[['Code',r=>r.code],['Masla',r=>esc(r.title)],['Priority',r=>r.priority],['Status',r=>r.status+(over(r)?' <span class="bad">⚠ SLA</span>':'')],['Requester',r=>esc(r.requester)],['Assign',r=>esc(r.assigned_to)],['Umar',r=>age(r)]]},
+ assets:{t:'it_assets',n:'Assets',f:[['type','Type','sel',TY],['brand_model','Brand / Model','text'],['serial','Serial no','text'],['location','Location','text'],['assigned_to','Kis ke paas','text'],['purchase_date','Khareed tareekh','date'],['warranty_until','Warranty khatam','date'],['status','Status','sel',['In use','In stock','Repair','Retired']],['notes','Notes','area']],
+  l:[['Tag',r=>r.tag],['Type',r=>r.type],['Model',r=>esc(r.brand_model)],['Location',r=>esc(r.location)],['Kis ke paas',r=>esc(r.assigned_to)],['Status',r=>r.status],['Warranty',r=>{const d=days(r.warranty_until);return d==null?'-':d<0?'<span class="bad">khatam</span>':d<=60?`<span class="warn">${d} din</span>`:r.warranty_until}]]},
+ lic:{t:'it_licenses',n:'Licenses',f:[['software','Software','text'],['vendor','Vendor','text'],['seats','Seats','number'],['expiry','Expiry','date'],['cost','Cost','number'],['notes','Notes (key yahan na likhen)','area']],
+  l:[['Software',r=>esc(r.software)],['Vendor',r=>esc(r.vendor)],['Seats',r=>r.seats??''],['Expiry',r=>{const d=days(r.expiry);return d==null?'-':d<0?'<span class="bad">expire</span>':d<=60?`<span class="warn">${d} din</span>`:r.expiry}],['Cost',r=>r.cost??'']]},
+ maint:{t:'it_maintenance',n:'Maintenance',f:[['task','Kaam','text'],['frequency_days','Har kitne din','number'],['last_done','Aakhri baar','date'],['owner','Zimmedar','text']],
+  l:[['Kaam',r=>esc(r.task)],['Har',r=>r.frequency_days+' din'],['Aakhri',r=>r.last_done||'-'],['Agla',r=>{const d=days(r.next_due);return d==null?'-':d<0?`<span class="bad">${-d} din late</span>`:d<=2?`<span class="warn">${r.next_due}</span>`:r.next_due}],['',r=>`<button class="pb sm" data-done="${r.id}">Ho gaya</button>`]]}
+};
+let D={},me='',admin=false,tab='dash',edit=null,touched=false;
+const say=t=>{$('#msg').textContent=t;$('#msg').hidden=false};
+async function load(){for(const k in E){const {data,error}=await sb.from(E[k].t).select('*').order('id',{ascending:false});if(error){say('IT module ka access nahi hai ('+error.message+')');return false}D[k]=data}return true}
+function triage(x){x=x.toLowerCase();let p='Medium',c='Other';const h=(a)=>a.some(w=>x.includes(w));
+ if(h(['server','backup','data loss','ransom','virus','hack']))[p,c]=['Critical','Server/Backup'];
+ else if(h(['internet','network','wifi','router']))[p,c]=['High','Network'];else if(h(['biometric','attendance','fingerprint']))[p,c]=['High','Biometric/Attendance'];
+ else if(h(['cctv','camera']))[p,c]=['High','CCTV'];else if(h(['printer','toner','print']))[p,c]=['Low','Printer'];else if(h(['email','password','login']))[p,c]=['High','Email/Accounts'];
+ else if(h(['windows','software','install','excel','word']))[p,c]=['Medium','Software'];else if(h(['keyboard','mouse','monitor','pc','laptop','screen']))[p,c]=['Medium','Hardware'];
+ return{p,c}}
+function dash(){const T=D.tickets,o=T.filter(OPEN),w=D.assets.filter(a=>{const d=days(a.warranty_until);return d!=null&&d<=60&&a.status!=='Retired'}),l=D.lic.filter(a=>{const d=days(a.expiry);return d!=null&&d<=60}),m=D.maint.filter(r=>days(r.next_due)<=0);
+ const K=[['Open tickets',o.length],['SLA overdue',o.filter(over).length,1],['Critical open',o.filter(r=>r.priority==='Critical').length,1],['Repair mein assets',D.assets.filter(a=>a.status==='Repair').length],['Warranty ≤60 din',w.length],['License ≤60 din',l.length],['Maintenance due',m.length,1]];
+ const tl=o.filter(over).slice(0,6).map(r=>`<tr><td>${r.code}</td><td>${esc(r.title)}</td><td>${r.priority}</td><td>${age(r)}</td></tr>`).join('')||'<tr><td class="m">Koi overdue ticket nahi</td></tr>';
+ const ml=m.slice(0,8).map(r=>`<tr><td>${esc(r.task)}</td><td class="bad">${-days(r.next_due)} din late</td></tr>`).join('')||'<tr><td class="m">Sab maintenance time par hai</td></tr>';
+ $('#v').innerHTML=`<div class="card">${K.map(([a,b,c])=>`<div class="k"><b class="${c&&b?'bad':''}">${b}</b>${a}</div>`).join('')}<div class="m">SLA: Critical 4h, High 8h, Medium 24h, Low 72h</div></div><div class="card"><b>SLA overdue tickets</b><table>${tl}</table></div><div class="card"><b>Maintenance due</b><table>${ml}</table></div>`}
+function list(k){const e=E[k],q=($('#q')||{}).value||'',rows=D[k].filter(r=>JSON.stringify(r).toLowerCase().includes(q.toLowerCase()));
+ $('#tb').innerHTML='<tr>'+e.l.map(c=>`<th>${c[0]}</th>`).join('')+'</tr>'+rows.map(r=>`<tr class="r" data-id="${r.id}">`+e.l.map(c=>`<td>${c[1](r)}</td>`).join('')+'</tr>').join('');
+ document.querySelectorAll('tr.r').forEach(t=>t.onclick=ev=>{if(ev.target.dataset.done)return;fill(k,D[k].find(r=>r.id==t.dataset.id))});
+ document.querySelectorAll('[data-done]').forEach(b=>b.onclick=async()=>{const r=D.maint.find(x=>x.id==b.dataset.done),n=new Date();n.setDate(n.getDate()+r.frequency_days);await sb.from('it_maintenance').update({last_done:today(),next_due:iso(n)}).eq('id',r.id);await load();list('maint')})}
+function fill(k,r){edit=r||null;$('#fm').querySelectorAll('[data-k]').forEach(i=>i.value=r&&r[i.dataset.k]!=null?r[i.dataset.k]:(i.dataset.k==='priority'?'Medium':i.dataset.k==='status'&&k==='tickets'?'Open':''));$('#del').hidden=!(r&&admin);$('#lg').textContent=r&&r.log?r.log:'';$('#fm').scrollIntoView({behavior:'smooth'})}
+function view(k){const e=E[k];$('#v').innerHTML=`<div class="card"><b>${e.n}</b> <input id="q" placeholder="Search" style="width:200px;margin-left:10px"> <button class="pb sm" id="nw">+ Naya</button> <button class="pb sm" id="cv">CSV</button><table id="tb"></table></div>
+ <div class="card" id="fm"><div class="g">${e.f.map(([f,l,t,o])=>`<div><label>${l}</label>${t==='sel'?`<select data-k="${f}">${(f==='category'||f==='type'?['']:[]).concat(o).map(x=>`<option>${x}</option>`).join('')}</select>`:t==='area'?`<textarea data-k="${f}" rows="2"></textarea>`:`<input data-k="${f}" type="${t}">`}</div>`).join('')}</div><pre class="m" id="lg" style="white-space:pre-wrap"></pre><button class="pb" id="sv">Save</button> <button class="pb" id="del" hidden style="background:var(--r)">Delete</button></div>`;
+ list(k);fill(k,null);touched=false;$('#q').oninput=()=>list(k);$('#nw').onclick=()=>fill(k,null);
+ if(k==='tickets'){$('[data-k=priority]').onchange=()=>touched=true;['title','description'].forEach(f=>$('[data-k='+f+']').oninput=()=>{if(edit||touched)return;const t=triage($('[data-k=title]').value+' '+$('[data-k=description]').value);$('[data-k=priority]').value=t.p;$('[data-k=category]').value=t.c})}
+ $('#cv').onclick=()=>{const rows=D[k],h=Object.keys(rows[0]||{});const s=[h.join(',')].concat(rows.map(r=>h.map(c=>'"'+String(r[c]??'').replace(/"/g,'""')+'"').join(','))).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'text/csv'}));a.download=e.t+'.csv';a.click()};
+ $('#del').onclick=async()=>{if(edit&&confirm('Delete karen?')){await sb.from(e.t).delete().eq('id',edit.id);await load();view(k)}};
+ $('#sv').onclick=async()=>{const o={};$('#fm').querySelectorAll('[data-k]').forEach(i=>o[i.dataset.k]=i.value===''?null:i.value);
+  if(k==='tickets'){const n=o.note;delete o.note;if(!o.title)return alert('Masla likhen');if(n)o.log=(edit?edit.log||'':'')+`[${today()} ${me}] ${n}\n`;if(!OPEN(o))o.resolved_at=new Date().toISOString();else o.resolved_at=null}
+  if(k==='maint'){if(!o.task)return alert('Kaam likhen');o.frequency_days=+o.frequency_days||7;if(o.last_done){const n=new Date(o.last_done);n.setDate(n.getDate()+o.frequency_days);o.next_due=iso(n)}}
+  if(k==='lic'&&!o.software)return alert('Software ka naam likhen');
+  ['seats','cost','frequency_days'].forEach(f=>{if(o[f]!=null)o[f]=+o[f]});
+  const {error}=edit?await sb.from(e.t).update(o).eq('id',edit.id):await sb.from(e.t).insert(o);if(error)return alert(error.message);await load();view(k)}}
+function go(t){tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));t==='dash'?dash():t==='mem'?members():view(t)}
+function members(){$('#v').innerHTML='<div class="card"><b>IT Members</b><br><br><div class="g"><div><label>Email</label><input id="me" placeholder="user@dus.com"></div><div><label>Role</label><select id="mr"><option>member</option><option>admin</option><option value="">hata do</option></select></div></div><br><button class="pb" id="ma">Save</button><table id="mt"></table></div>';
+ const ld=async()=>{const {data}=await sb.rpc('it_members_list');$('#mt').innerHTML='<tr><th>Email</th><th>Role</th></tr>'+(data||[]).map(r=>`<tr><td>${esc(r.email)}</td><td>${r.role}</td></tr>`).join('')};ld();
+ $('#ma').onclick=async()=>{const {error}=await sb.rpc('it_set_member',{p_email:$('#me').value,p_role:$('#mr').value});if(error)return alert(error.message);$('#me').value='';ld()}}
+async function start(user){me=(user.email||'').split('@')[0];const {data:r}=await sb.rpc('it_my_role');
+ if(!r){await sb.auth.signOut();$('#lgn').hidden=false;$('#le').textContent='IT module ka access nahi hai. IT admin se rabta karen.';return}
+ admin=r==='admin';if(!await load())return;$('#lgn').hidden=true;$('#who').textContent=me+' ('+r+')';
+ $('#tabs').innerHTML=[['dash','Dashboard'],['tickets','Tickets'],['assets','Assets'],['maint','Maintenance'],['lic','Licenses']].concat(admin?[['mem','Members']]:[]).map(([k,n])=>`<button data-t="${k}">${n}</button>`).join('');
+ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>go(b.dataset.t));$('#app').hidden=false;go('dash')}
+$('#lf').onsubmit=async e=>{e.preventDefault();$('#le').textContent='';let u=$('#u').value.trim();if(!u.includes('@'))u+=C.EMAIL_DOMAIN||'';
+ const {data,error}=await sb.auth.signInWithPassword({email:u,password:$('#p').value});if(error){$('#le').textContent='Login nahi hua: '+error.message;return}start(data.user)};
+$('#out').onclick=async()=>{await sb.auth.signOut();location.reload()};
+(async()=>{const {data:s}=await sb.auth.getSession();s.session?start(s.session.user):$('#lgn').hidden=false})();
+</script></body></html>
